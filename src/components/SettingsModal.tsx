@@ -120,7 +120,7 @@ export function SettingsModal({
     const dateStamp = new Date().toISOString().slice(0, 10);
     triggerFileDownload(
       JSON.stringify(payload, null, 2),
-      `openresearch-multi-agent-lab-backup-120-projects-${dateStamp}.json`,
+      `openresearch-multi-agent-lab-backup-140-projects-${dateStamp}.json`,
       "application/json"
     );
     setBackupStatus({

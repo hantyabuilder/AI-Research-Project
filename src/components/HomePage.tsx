@@ -8,6 +8,7 @@ import {
   GROUP4_PAGES,
   GROUP5_PAGES,
   GROUP6_PAGES,
+  GROUP7_PAGES,
   RESEARCH_PAGES,
 } from "../data/pages";
 import { getLocalizedPage } from "../data/localizePage";
@@ -82,6 +83,14 @@ const GROUP_STYLES: Record<
       "bg-teal-500/15 text-teal-200 hover:bg-teal-400 hover:text-slate-950 focus-visible:ring-teal-400/60",
     activeTabClass: "bg-teal-500/20 text-teal-200",
   },
+  group7: {
+    hoverBorder: "hover:border-indigo-400/40",
+    numberText: "text-indigo-300",
+    metaText: "text-indigo-300/90",
+    ctaClass:
+      "bg-indigo-500/15 text-indigo-200 hover:bg-indigo-400 hover:text-slate-950 focus-visible:ring-indigo-400/60",
+    activeTabClass: "bg-indigo-500/20 text-indigo-200",
+  },
 };
 
 const GROUP_PAGES_LIST: Array<{ id: ResearchGroupId; pages: ResearchPage[] }> = [
@@ -91,6 +100,7 @@ const GROUP_PAGES_LIST: Array<{ id: ResearchGroupId; pages: ResearchPage[] }> = 
   { id: "group4", pages: GROUP4_PAGES },
   { id: "group5", pages: GROUP5_PAGES },
   { id: "group6", pages: GROUP6_PAGES },
+  { id: "group7", pages: GROUP7_PAGES },
 ];
 
 export function HomePage() {

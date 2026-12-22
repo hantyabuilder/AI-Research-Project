@@ -1,4 +1,4 @@
-export type ResearchGroupId = "group1" | "group2" | "group3" | "group4" | "group5" | "group6";
+export type ResearchGroupId = "group1" | "group2" | "group3" | "group4" | "group5" | "group6" | "group7";
 
 export type AgentId =
   | "auto"
@@ -18,6 +18,9 @@ export type AgentId =
   | "PakarHukumRegulasi"
   | "ArsitekTataKelola"
   | "AnalisDampakKebijakan"
+  | "EkonomPembangunan"
+  | "ArsitekFinTechInklusif"
+  | "DesainerUjiDampak"
   | "PenulisNaskah";
 
 export type SpecialistAgentId = Exclude<AgentId, "auto">;
@@ -41,7 +44,7 @@ export interface StarterPrompt {
 }
 
 export interface ResearchPage {
-  id: string; // page_01 .. page_100
+  id: string; // page_01 .. page_140
   number: string; // "01" .. "20" within its group
   group: ResearchGroupId;
   slug: string; // e.g. "sub-byte-quantization"

@@ -6,6 +6,7 @@ import { GROUP3_EN } from "./translationsEnGroup3";
 import { GROUP4_EN } from "./translationsEnGroup4";
 import { GROUP5_EN } from "./translationsEnGroup5";
 import { GROUP6_EN } from "./translationsEnGroup6";
+import { GROUP7_EN } from "./translationsEnGroup7";
 
 const ALL_EN = {
   ...GROUP1_EN,
@@ -14,6 +15,7 @@ const ALL_EN = {
   ...GROUP4_EN,
   ...GROUP5_EN,
   ...GROUP6_EN,
+  ...GROUP7_EN,
 };
 
 export function getLocalizedPage(page: ResearchPage, locale: Locale): ResearchPage {

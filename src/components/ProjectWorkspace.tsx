@@ -102,7 +102,9 @@ export function ProjectWorkspace({ page }: { page: ResearchPage }) {
     [page.group, locale]
   );
   const groupAccentText =
-    page.group === "group6"
+    page.group === "group7"
+      ? "text-indigo-300"
+      : page.group === "group6"
       ? "text-teal-300"
       : page.group === "group5"
       ? "text-amber-300"
@@ -712,14 +714,16 @@ export function ProjectWorkspace({ page }: { page: ResearchPage }) {
           msg.agentId === "DesainerUjiLapangan" ||
           msg.agentId === "DesainerUjiKlinis" ||
           msg.agentId === "AnalisKetenagakerjaan" ||
-          msg.agentId === "AnalisDampakKebijakan"
+          msg.agentId === "AnalisDampakKebijakan" ||
+          msg.agentId === "DesainerUjiDampak"
         ? "results_and_analysis"
         : msg.agentId === "InsinyurSistem" ||
           msg.agentId === "InsinyurKeamanan" ||
           msg.agentId === "InsinyurEdgeIoT" ||
           msg.agentId === "InsinyurKesehatanDigital" ||
           msg.agentId === "InsinyurEdTech" ||
-          msg.agentId === "ArsitekTataKelola"
+          msg.agentId === "ArsitekTataKelola" ||
+          msg.agentId === "ArsitekFinTechInklusif"
         ? "methodology_and_protocol"
         : "theoretical_framework";
 

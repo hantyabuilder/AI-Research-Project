@@ -4,6 +4,7 @@ import { GROUP3_PAGES } from "./group3Pages";
 import { GROUP4_PAGES } from "./group4Pages";
 import { GROUP5_PAGES } from "./group5Pages";
 import { GROUP6_PAGES } from "./group6Pages";
+import { GROUP7_PAGES } from "./group7Pages";
 
 const GROUP1_RAW: Array<Omit<ResearchPage, "group">> = [
   {
@@ -833,7 +834,7 @@ export const GROUP1_PAGES: ResearchPage[] = GROUP1_RAW.map((p) => ({
   group: "group1" as const,
 }));
 
-export { GROUP2_PAGES, GROUP3_PAGES, GROUP4_PAGES, GROUP5_PAGES, GROUP6_PAGES };
+export { GROUP2_PAGES, GROUP3_PAGES, GROUP4_PAGES, GROUP5_PAGES, GROUP6_PAGES, GROUP7_PAGES };
 
 export const RESEARCH_PAGES: ResearchPage[] = [
   ...GROUP1_PAGES,
@@ -842,6 +843,7 @@ export const RESEARCH_PAGES: ResearchPage[] = [
   ...GROUP4_PAGES,
   ...GROUP5_PAGES,
   ...GROUP6_PAGES,
+  ...GROUP7_PAGES,
 ];
 
 export function getPageById(pageId: string): ResearchPage {
