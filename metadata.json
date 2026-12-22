@@ -1,0 +1,6 @@
+{
+  "name": "Group 1 Research Lab: Open-Source AI, Local LLMs & Efficiency",
+  "description": "Ruang kerja riset AI layar penuh dengan 20 halaman kajian spesifik, 4 agen spesialis, dukungan Gemini API & endpoint lokal llama.cpp/Ollama, serta ekspor draf Markdown dan backup JSON.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
