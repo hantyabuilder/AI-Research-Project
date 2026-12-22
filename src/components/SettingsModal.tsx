@@ -10,6 +10,8 @@ import {
   X,
 } from "lucide-react";
 import type { LabSettings, ProviderMode } from "../types/research";
+import type { Locale } from "../utils/i18n";
+import { UI_TEXT } from "../utils/i18n";
 import {
   buildAllPagesBackup,
   importAllPagesBackup,
@@ -19,6 +21,7 @@ import { testLocalEndpoint } from "../utils/chatClient";
 
 interface SettingsModalProps {
   isOpen: boolean;
+  locale: Locale;
   settings: LabSettings;
   hasServerKey: boolean;
   activePageNumber?: string;
@@ -29,14 +32,24 @@ interface SettingsModalProps {
   onClose: () => void;
 }
 
-const GEMINI_MODELS = [
-  { id: "gemini-helium", label: "Gemini Helium (Cepat & Seimbang)" },
-  { id: "gemini-4-hydrogen", label: "Gemini 4 Hydrogen" },
-  { id: "gemini-3.5-flash-lite", label: "Gemini 3.5 Flash Lite" },
-];
+const GEMINI_MODELS: Record<Locale, Array<{ id: string; label: string }>> = {
+  en: [
+    { id: "gemini-2.5-flash", label: "gemini-2.5-flash (Fast & Efficient)" },
+    { id: "gemini-2.5-pro", label: "gemini-2.5-pro (Deep Research & Reasoning)" },
+    { id: "gemini-helium", label: "gemini-helium (Server Default / Balanced)" },
+    { id: "gemini-3.5-flash-lite", label: "gemini-3.5-flash-lite (Ultra-Fast Lite)" },
+  ],
+  id: [
+    { id: "gemini-2.5-flash", label: "gemini-2.5-flash (Cepat & Efisien)" },
+    { id: "gemini-2.5-pro", label: "gemini-2.5-pro (Riset Mendalam & Penalaran)" },
+    { id: "gemini-helium", label: "gemini-helium (Default Server / Seimbang)" },
+    { id: "gemini-3.5-flash-lite", label: "gemini-3.5-flash-lite (Sangat Ringan)" },
+  ],
+};
 
 export function SettingsModal({
   isOpen,
+  locale,
   settings,
   hasServerKey,
   activePageNumber,
@@ -46,6 +59,7 @@ export function SettingsModal({
   onClearCurrentPage,
   onClose,
 }: SettingsModalProps) {
+  const t = UI_TEXT[locale];
   const [draftSettings, setDraftSettings] = useState<LabSettings>(settings);
   const [showKey, setShowKey] = useState(false);
   const [testingLocal, setTestingLocal] = useState(false);
@@ -86,7 +100,8 @@ export function SettingsModal({
     setLocalTestResult(null);
     const result = await testLocalEndpoint(
       draftSettings.localBaseUrl,
-      draftSettings.localApiKey
+      draftSettings.localApiKey,
+      locale
     );
     setLocalTestResult(result);
     if (result.ok && result.models.length > 0 && draftSettings.localModel === "default") {
@@ -105,12 +120,12 @@ export function SettingsModal({
     const dateStamp = new Date().toISOString().slice(0, 10);
     triggerFileDownload(
       JSON.stringify(payload, null, 2),
-      `group1-research-lab-backup-20-pages-${dateStamp}.json`,
+      `openresearch-multi-agent-lab-backup-120-projects-${dateStamp}.json`,
       "application/json"
     );
     setBackupStatus({
       kind: "success",
-      text: "Backup 20 halaman berhasil diekspor ke file JSON.",
+      text: t.backupExportOk,
     });
   };
 
@@ -126,18 +141,18 @@ export function SettingsModal({
         onBackupImported();
         setBackupStatus({
           kind: "success",
-          text: `Berhasil memulihkan ${res.importedCount} halaman kajian dari file backup.`,
+          text: t.backupImportOk(res.importedCount),
         });
       } else {
         setBackupStatus({
           kind: "error",
-          text: res.error || "Gagal mengimpor file JSON.",
+          text: res.error || t.backupImportFail,
         });
       }
     } catch {
       setBackupStatus({
         kind: "error",
-        text: "Tidak dapat membaca file yang dipilih.",
+        text: t.backupReadFail,
       });
     }
   };
@@ -147,7 +162,7 @@ export function SettingsModal({
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4 py-6 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
-      aria-label="Pengaturan Model dan Backup Data"
+      aria-label={t.settingsTitle}
       onClick={onClose}
     >
       <div
@@ -157,16 +172,16 @@ export function SettingsModal({
         <div className="flex items-center justify-between border-b border-white/[0.08] px-6 py-4">
           <div>
             <h2 className="text-base font-semibold text-slate-100">
-              Pengaturan Lab &amp; Backup
+              {t.settingsTitle}
             </h2>
             <p className="mt-0.5 text-xs text-slate-400">
-              Konfigurasi mesin AI (Gemini API atau Endpoint Lokal) serta cadangan 20 halaman
+              {t.settingsSubtitle}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Tutup pengaturan"
+            aria-label={t.settingsCloseAria}
             className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-white/[0.06] hover:text-slate-100"
           >
             <X className="h-4.5 w-4.5" />
@@ -177,7 +192,7 @@ export function SettingsModal({
           {/* Provider Selection */}
           <section className="space-y-3">
             <h3 className="text-sm font-semibold text-slate-200">
-              Sumber Model AI
+              {t.aiProviderHeading}
             </h3>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
               <button
@@ -190,10 +205,10 @@ export function SettingsModal({
                 }`}
               >
                 <p className="text-xs font-semibold text-slate-100">
-                  Gemini Server
+                  {t.serverGeminiTitle}
                 </p>
                 <p className="mt-1 text-[11px] leading-snug text-slate-400">
-                  {hasServerKey ? "Siap digunakan langsung" : "Memerlukan key server"}
+                  {hasServerKey ? t.serverGeminiReady : t.serverGeminiNeedsKey}
                 </p>
               </button>
 
@@ -207,10 +222,10 @@ export function SettingsModal({
                 }`}
               >
                 <p className="text-xs font-semibold text-slate-100">
-                  Gemini Key Sendiri
+                  {t.customGeminiTitle}
                 </p>
                 <p className="mt-1 text-[11px] leading-snug text-slate-400">
-                  Simpan lokal di browser
+                  {t.customGeminiSub}
                 </p>
               </button>
 
@@ -224,10 +239,10 @@ export function SettingsModal({
                 }`}
               >
                 <p className="text-xs font-semibold text-slate-100">
-                  Endpoint Lokal
+                  {t.localEndpointTitle}
                 </p>
                 <p className="mt-1 text-[11px] leading-snug text-slate-400">
-                  llama.cpp / Ollama
+                  {t.localEndpointSub}
                 </p>
               </button>
             </div>
@@ -239,7 +254,7 @@ export function SettingsModal({
                     htmlFor="gemini-model-select"
                     className="block text-xs font-medium text-slate-300"
                   >
-                    Model Gemini
+                    {t.geminiModelLabel}
                   </label>
                   <select
                     id="gemini-model-select"
@@ -252,7 +267,7 @@ export function SettingsModal({
                     }
                     className="mt-1.5 w-full rounded-lg border border-white/[0.1] bg-[#12161D] px-3 py-2 text-sm text-slate-100 focus:border-sky-400/60 focus:outline-none"
                   >
-                    {GEMINI_MODELS.map((m) => (
+                    {GEMINI_MODELS[locale].map((m) => (
                       <option key={m.id} value={m.id}>
                         {m.label}
                       </option>
@@ -266,7 +281,7 @@ export function SettingsModal({
                       htmlFor="custom-gemini-key"
                       className="block text-xs font-medium text-slate-300"
                     >
-                      Gemini API Key Pribadi
+                      {t.customGeminiKeyLabel}
                     </label>
                     <div className="relative mt-1.5">
                       <input
@@ -279,14 +294,14 @@ export function SettingsModal({
                             customGeminiKey: e.target.value,
                           }))
                         }
-                        placeholder="Masukkan API key Gemini Anda"
+                        placeholder={t.customGeminiKeyPlaceholder}
                         autoComplete="off"
                         className="w-full rounded-lg border border-white/[0.1] bg-[#12161D] py-2 pr-10 pl-3 font-mono text-xs text-slate-100 placeholder:text-slate-500 focus:border-sky-400/60 focus:outline-none"
                       />
                       <button
                         type="button"
                         onClick={() => setShowKey((s) => !s)}
-                        aria-label={showKey ? "Sembunyikan key" : "Tampilkan key"}
+                        aria-label={showKey ? t.hideKeyAria : t.showKeyAria}
                         className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-1 text-slate-400 hover:text-slate-200"
                       >
                         {showKey ? (
@@ -297,7 +312,7 @@ export function SettingsModal({
                       </button>
                     </div>
                     <p className="mt-1.5 text-[11px] leading-relaxed text-slate-400">
-                      Kunci disimpan hanya di localStorage browser Anda dan diteruskan melalui header permintaan ke proxy server aplikasi saat Anda mengirim pesan.
+                      {t.customGeminiKeyNote}
                     </p>
                   </div>
                 )}
@@ -309,7 +324,7 @@ export function SettingsModal({
                     htmlFor="local-base-url"
                     className="block text-xs font-medium text-slate-300"
                   >
-                    URL Endpoint OpenAI-Compatible
+                    {t.localUrlLabel}
                   </label>
                   <input
                     id="local-base-url"
@@ -332,7 +347,7 @@ export function SettingsModal({
                       htmlFor="local-model-name"
                       className="block text-xs font-medium text-slate-300"
                     >
-                      Nama Model Lokal
+                      {t.localModelLabel}
                     </label>
                     <input
                       id="local-model-name"
@@ -353,7 +368,7 @@ export function SettingsModal({
                       htmlFor="local-api-key"
                       className="block text-xs font-medium text-slate-300"
                     >
-                      Bearer Token (Opsional)
+                      {t.localKeyLabel}
                     </label>
                     <input
                       id="local-api-key"
@@ -365,7 +380,7 @@ export function SettingsModal({
                           localApiKey: e.target.value,
                         }))
                       }
-                      placeholder="Kosongkan jika tidak perlu"
+                      placeholder={t.localKeyPlaceholder}
                       autoComplete="off"
                       className="mt-1.5 w-full rounded-lg border border-white/[0.1] bg-[#12161D] px-3 py-2 font-mono text-xs text-slate-100 placeholder:text-slate-500 focus:border-sky-400/60 focus:outline-none"
                     />
@@ -380,10 +395,11 @@ export function SettingsModal({
                     className="inline-flex items-center gap-2 rounded-lg border border-white/[0.12] px-3 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:bg-white/[0.06] disabled:opacity-50"
                   >
                     {testingLocal && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                    <span>Uji Koneksi Endpoint</span>
+                    <span>{t.testConnectionBtn}</span>
                   </button>
                   <span className="text-[11px] text-slate-400">
-                    Contoh Ollama: <code className="text-slate-300">http://localhost:11434/v1</code>
+                    {t.ollamaHint}{" "}
+                    <code className="text-slate-300">http://localhost:11434/v1</code>
                   </span>
                 </div>
 
@@ -423,14 +439,14 @@ export function SettingsModal({
 
           <hr className="border-white/[0.08]" />
 
-          {/* Export / Import 20 Pages JSON */}
+          {/* Export / Import 100 Projects JSON */}
           <section className="space-y-3">
             <div>
               <h3 className="text-sm font-semibold text-slate-200">
-                Ekspor / Impor Backup 20 Halaman (.json)
+                {t.backupHeading}
               </h3>
               <p className="mt-0.5 text-xs text-slate-400">
-                Cadangkan seluruh riwayat obrolan dan draf kajian dari halaman 01 hingga 20 dalam satu file JSON terpadu.
+                {t.backupDesc}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2.5">
@@ -440,7 +456,7 @@ export function SettingsModal({
                 className="inline-flex items-center gap-2 rounded-lg border border-white/[0.12] bg-[#0B0D11] px-4 py-2 text-xs font-medium text-slate-100 transition-colors hover:bg-white/[0.06]"
               >
                 <Download className="h-3.5 w-3.5 text-sky-400" />
-                <span>Ekspor Backup (.json)</span>
+                <span>{t.exportBackupBtn}</span>
               </button>
               <button
                 type="button"
@@ -448,7 +464,7 @@ export function SettingsModal({
                 className="inline-flex items-center gap-2 rounded-lg border border-white/[0.12] bg-[#0B0D11] px-4 py-2 text-xs font-medium text-slate-100 transition-colors hover:bg-white/[0.06]"
               >
                 <Upload className="h-3.5 w-3.5 text-slate-300" />
-                <span>Impor Backup (.json)</span>
+                <span>{t.importBackupBtn}</span>
               </button>
               <input
                 ref={importInputRef}
@@ -482,10 +498,10 @@ export function SettingsModal({
               <section className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h3 className="text-sm font-semibold text-slate-200">
-                    Riwayat Proyek {activePageNumber}
+                    {t.clearPageHeading(activePageNumber ?? "")}
                   </h3>
                   <p className="mt-0.5 text-xs text-slate-400">
-                    Hapus pesan obrolan pada halaman ini saja tanpa memengaruhi 19 halaman lainnya.
+                    {t.clearPageDesc}
                   </p>
                 </div>
                 {confirmClear ? (
@@ -495,7 +511,7 @@ export function SettingsModal({
                       onClick={() => setConfirmClear(false)}
                       className="rounded-lg border border-white/[0.1] px-3 py-1.5 text-xs text-slate-300 hover:bg-white/[0.06]"
                     >
-                      Batal
+                      {t.cancelBtn}
                     </button>
                     <button
                       type="button"
@@ -505,7 +521,7 @@ export function SettingsModal({
                       }}
                       className="rounded-lg bg-rose-500/90 px-3 py-1.5 text-xs font-medium text-white hover:bg-rose-500"
                     >
-                      Ya, Hapus
+                      {t.confirmDeleteBtn}
                     </button>
                   </div>
                 ) : (
@@ -515,7 +531,7 @@ export function SettingsModal({
                     className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/30 px-3 py-1.5 text-xs font-medium text-rose-300 transition-colors hover:bg-rose-500/10"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
-                    <span>Hapus Obrolan Halaman Ini</span>
+                    <span>{t.clearPageBtn}</span>
                   </button>
                 )}
               </section>
@@ -529,14 +545,14 @@ export function SettingsModal({
             onClick={onClose}
             className="rounded-lg px-4 py-2 text-xs font-medium text-slate-300 transition-colors hover:bg-white/[0.06] hover:text-white"
           >
-            Batal
+            {t.cancelBtn}
           </button>
           <button
             type="button"
             onClick={handleSave}
             className="rounded-lg bg-sky-500 px-5 py-2 text-xs font-semibold text-slate-950 transition-colors hover:bg-sky-400"
           >
-            Simpan Pengaturan
+            {t.saveSettingsBtn}
           </button>
         </div>
       </div>

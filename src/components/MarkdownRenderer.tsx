@@ -19,9 +19,13 @@ function extractTextContent(node: ReactNode): string {
 function CodeBlockWrapper({
   children,
   className,
+  copyLabel,
+  copiedLabel,
 }: {
   children: ReactNode;
   className?: string;
+  copyLabel: string;
+  copiedLabel: string;
 }) {
   const [copied, setCopied] = useState(false);
 
@@ -51,12 +55,12 @@ function CodeBlockWrapper({
           {copied ? (
             <>
               <Check className="h-3.5 w-3.5 text-emerald-400" />
-              <span>Disalin</span>
+              <span>{copiedLabel}</span>
             </>
           ) : (
             <>
               <Copy className="h-3.5 w-3.5" />
-              <span>Salin kode</span>
+              <span>{copyLabel}</span>
             </>
           )}
         </button>
@@ -66,7 +70,15 @@ function CodeBlockWrapper({
   );
 }
 
-export function MarkdownRenderer({ content }: { content: string }) {
+export function MarkdownRenderer({
+  content,
+  copyLabel = "Copy code",
+  copiedLabel = "Copied",
+}: {
+  content: string;
+  copyLabel?: string;
+  copiedLabel?: string;
+}) {
   return (
     <div className="lab-markdown">
       <ReactMarkdown
@@ -82,7 +94,15 @@ export function MarkdownRenderer({ content }: { content: string }) {
               child && typeof child === "object" && "props" in child
                 ? ((child as { props?: { className?: string } }).props?.className ?? "")
                 : "";
-            return <CodeBlockWrapper className={childClass}>{children}</CodeBlockWrapper>;
+            return (
+              <CodeBlockWrapper
+                className={childClass}
+                copyLabel={copyLabel}
+                copiedLabel={copiedLabel}
+              >
+                {children}
+              </CodeBlockWrapper>
+            );
           },
           table({ children }) {
             return (

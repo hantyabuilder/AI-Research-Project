@@ -1,6 +1,11 @@
 import type { ResearchPage } from "../types/research";
+import { GROUP2_PAGES } from "./group2Pages";
+import { GROUP3_PAGES } from "./group3Pages";
+import { GROUP4_PAGES } from "./group4Pages";
+import { GROUP5_PAGES } from "./group5Pages";
+import { GROUP6_PAGES } from "./group6Pages";
 
-export const RESEARCH_PAGES: ResearchPage[] = [
+const GROUP1_RAW: Array<Omit<ResearchPage, "group">> = [
   {
     id: "page_01",
     number: "01",
@@ -821,6 +826,22 @@ export const RESEARCH_PAGES: ResearchPage[] = [
       },
     ],
   },
+];
+
+export const GROUP1_PAGES: ResearchPage[] = GROUP1_RAW.map((p) => ({
+  ...p,
+  group: "group1" as const,
+}));
+
+export { GROUP2_PAGES, GROUP3_PAGES, GROUP4_PAGES, GROUP5_PAGES, GROUP6_PAGES };
+
+export const RESEARCH_PAGES: ResearchPage[] = [
+  ...GROUP1_PAGES,
+  ...GROUP2_PAGES,
+  ...GROUP3_PAGES,
+  ...GROUP4_PAGES,
+  ...GROUP5_PAGES,
+  ...GROUP6_PAGES,
 ];
 
 export function getPageById(pageId: string): ResearchPage {

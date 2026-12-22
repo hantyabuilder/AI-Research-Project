@@ -2,10 +2,20 @@ import { RESEARCH_PAGES } from "../data/pages";
 import type {
   BackupPayload,
   ChatMessage,
+  EvidenceFile,
   LabSettings,
   PageRecord,
+  PaperSections,
   ResearchPage,
 } from "../types/research";
+import type { Locale } from "./i18n";
+import {
+  assembleFullManuscript,
+  countPopulatedSections,
+  createEmptyPaperSections,
+  hasManuscriptBody,
+  normalizePaperSections,
+} from "./manuscript";
 
 const PAGE_STORAGE_PREFIX = "os_ai_lab:";
 const LEGACY_PAGE_STORAGE_PREFIX = "g1_lab_page_";
@@ -13,7 +23,7 @@ const SETTINGS_STORAGE_KEY = "g1_lab_settings_v1";
 
 export const DEFAULT_SETTINGS: LabSettings = {
   providerMode: "server_gemini",
-  geminiModel: "gemini-helium",
+  geminiModel: "gemini-2.5-flash",
   customGeminiKey: "",
   localBaseUrl: "http://localhost:8080/v1",
   localModel: "default",
@@ -37,19 +47,8 @@ function safeStorageSet(key: string, value: string): boolean {
   }
 }
 
-export function buildDefaultDraft(page: ResearchPage): string {
-  return `# Proyek ${page.number}: ${page.title}
-
-- **Laboratorium:** Open-Source AI Research Lab
-- **Domain Fokus:** ${page.domain}
-- **Halaman URL:** \`${page.path}\`
-
-## Ringkasan Ruang Lingkup
-${page.summary}
-
-## Catatan & Draf Naskah
-*Gunakan tombol **Simpan ke Draf Kajian** pada balasan agen untuk menambahkan rumus, protokol eksperimen, skrip benchmark, atau draf paper ke dokumen ini.*
-`;
+export function buildDefaultDraft(page: ResearchPage, locale: Locale = "en"): string {
+  return assembleFullManuscript(createEmptyPaperSections(page), page, locale);
 }
 
 export function getPageStorageKey(pageId: string): string {
@@ -60,7 +59,48 @@ export function getPageStorageKey(pageId: string): string {
   return `${PAGE_STORAGE_PREFIX}${pageId}`;
 }
 
-export function loadPageRecord(pageId: string): PageRecord {
+function normalizeEvidenceList(raw: unknown): EvidenceFile[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter(
+      (item): item is EvidenceFile =>
+        Boolean(item) &&
+        typeof item === "object" &&
+        typeof (item as EvidenceFile).name === "string" &&
+        typeof (item as EvidenceFile).content === "string"
+    )
+    .map((item) => ({
+      id:
+        typeof item.id === "string" && item.id
+          ? item.id
+          : `ev_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      name: item.name,
+      size: typeof item.size === "number" ? item.size : item.content.length,
+      mimeType:
+        typeof item.mimeType === "string" && item.mimeType
+          ? item.mimeType
+          : "text/plain",
+      content: item.content,
+      addedAt:
+        typeof item.addedAt === "string" && item.addedAt
+          ? item.addedAt
+          : new Date().toISOString(),
+    }));
+}
+
+function normalizeChatHistory(raw: unknown): ChatMessage[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter(
+    (m): m is ChatMessage =>
+      Boolean(m) &&
+      typeof m === "object" &&
+      ((m as ChatMessage).role === "user" ||
+        (m as ChatMessage).role === "assistant") &&
+      typeof (m as ChatMessage).content === "string"
+  );
+}
+
+export function loadPageRecord(pageId: string, _locale: Locale = "en"): PageRecord {
   const page = RESEARCH_PAGES.find((p) => p.id === pageId) ?? RESEARCH_PAGES[0];
   const raw =
     safeStorageGet(getPageStorageKey(page.id)) ??
@@ -69,31 +109,47 @@ export function loadPageRecord(pageId: string): PageRecord {
   if (!raw) {
     return {
       pageId: page.id,
-      messages: [],
-      draft: buildDefaultDraft(page),
+      chatHistory: [],
+      paperSections: createEmptyPaperSections(page),
+      evidenceStore: [],
       updatedAt: "",
     };
   }
 
   try {
-    const parsed = JSON.parse(raw) as Partial<PageRecord>;
-    const messages = Array.isArray(parsed.messages) ? parsed.messages : [];
-    const draft =
-      typeof parsed.draft === "string" && parsed.draft.length > 0
-        ? parsed.draft
-        : buildDefaultDraft(page);
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    const chatHistory = normalizeChatHistory(
+      Array.isArray(parsed.chatHistory) ? parsed.chatHistory : parsed.messages
+    );
+    const paperSections: PaperSections = normalizePaperSections(
+      parsed.paperSections,
+      page
+    );
+    // Migrate legacy `draft` text gracefully into introduction if paperSections was empty
+    if (
+      !hasManuscriptBody(paperSections) &&
+      typeof parsed.draft === "string" &&
+      parsed.draft.trim().length > 0 &&
+      !parsed.draft.includes("Use the **Save to Research Draft** button") &&
+      !parsed.draft.includes("Gunakan tombol **Simpan ke Draf Kajian**")
+    ) {
+      paperSections.introduction = parsed.draft.trim();
+    }
+    const evidenceStore = normalizeEvidenceList(parsed.evidenceStore);
 
     return {
       pageId: page.id,
-      messages,
-      draft,
+      chatHistory,
+      paperSections,
+      evidenceStore,
       updatedAt: typeof parsed.updatedAt === "string" ? parsed.updatedAt : "",
     };
   } catch {
     return {
       pageId: page.id,
-      messages: [],
-      draft: buildDefaultDraft(page),
+      chatHistory: [],
+      paperSections: createEmptyPaperSections(page),
+      evidenceStore: [],
       updatedAt: "",
     };
   }
@@ -101,7 +157,10 @@ export function loadPageRecord(pageId: string): PageRecord {
 
 export function savePageRecord(record: PageRecord): boolean {
   const payload: PageRecord = {
-    ...record,
+    pageId: record.pageId,
+    chatHistory: record.chatHistory,
+    paperSections: record.paperSections,
+    evidenceStore: record.evidenceStore,
     updatedAt: new Date().toISOString(),
   };
   return safeStorageSet(getPageStorageKey(record.pageId), JSON.stringify(payload));
@@ -109,19 +168,32 @@ export function savePageRecord(record: PageRecord): boolean {
 
 export function getAllPagesSummary(): Record<
   string,
-  { messageCount: number; hasCustomDraft: boolean; updatedAt: string }
+  {
+    messageCount: number;
+    hasCustomDraft: boolean;
+    sectionCount: number;
+    evidenceCount: number;
+    updatedAt: string;
+  }
 > {
   const summary: Record<
     string,
-    { messageCount: number; hasCustomDraft: boolean; updatedAt: string }
+    {
+      messageCount: number;
+      hasCustomDraft: boolean;
+      sectionCount: number;
+      evidenceCount: number;
+      updatedAt: string;
+    }
   > = {};
 
   for (const page of RESEARCH_PAGES) {
-    const rec = loadPageRecord(page.id);
-    const defaultDraft = buildDefaultDraft(page);
+    const rec = loadPageRecord(page.id, "en");
     summary[page.id] = {
-      messageCount: rec.messages.filter((m) => m.role === "user").length,
-      hasCustomDraft: rec.draft.trim() !== defaultDraft.trim(),
+      messageCount: rec.chatHistory.filter((m) => m.role === "user").length,
+      hasCustomDraft: hasManuscriptBody(rec.paperSections),
+      sectionCount: countPopulatedSections(rec.paperSections),
+      evidenceCount: rec.evidenceStore.length,
       updatedAt: rec.updatedAt,
     };
   }
@@ -171,8 +243,8 @@ export function buildAllPagesBackup(): BackupPayload {
     pages[page.id] = loadPageRecord(page.id);
   }
   return {
-    schemaVersion: 1,
-    app: "Group 1 Research Lab",
+    schemaVersion: 2,
+    app: "OpenResearch Multi-Agent Lab",
     exportedAt: new Date().toISOString(),
     pages,
   };
@@ -184,12 +256,14 @@ export function importAllPagesBackup(rawJson: string): {
   error?: string;
 } {
   try {
-    const parsed = JSON.parse(rawJson) as Partial<BackupPayload>;
+    const parsed = JSON.parse(rawJson) as {
+      pages?: Record<string, Record<string, unknown>>;
+    };
     if (!parsed || typeof parsed !== "object" || !parsed.pages || typeof parsed.pages !== "object") {
       return {
         ok: false,
         importedCount: 0,
-        error: "Format file backup tidak valid. Pastikan file berasal dari Ekspor Backup 20 Halaman.",
+        error: "Invalid backup file format. Ensure it was generated from the JSON export.",
       };
     }
 
@@ -199,25 +273,28 @@ export function importAllPagesBackup(rawJson: string): {
     for (const [pageId, rawRec] of Object.entries(parsed.pages)) {
       if (!validIds.has(pageId) || !rawRec || typeof rawRec !== "object") continue;
       const page = RESEARCH_PAGES.find((p) => p.id === pageId)!;
-      const messages = Array.isArray(rawRec.messages)
-        ? (rawRec.messages.filter(
-            (m: unknown) =>
-              m &&
-              typeof m === "object" &&
-              ((m as ChatMessage).role === "user" || (m as ChatMessage).role === "assistant") &&
-              typeof (m as ChatMessage).content === "string"
-          ) as ChatMessage[])
-        : [];
-      const draft =
-        typeof rawRec.draft === "string" && rawRec.draft.trim().length > 0
-          ? rawRec.draft
-          : buildDefaultDraft(page);
+      const chatHistory = normalizeChatHistory(
+        Array.isArray(rawRec.chatHistory) ? rawRec.chatHistory : rawRec.messages
+      );
+      const paperSections = normalizePaperSections(rawRec.paperSections, page);
+      if (
+        !hasManuscriptBody(paperSections) &&
+        typeof rawRec.draft === "string" &&
+        rawRec.draft.trim().length > 0
+      ) {
+        paperSections.introduction = rawRec.draft.trim();
+      }
+      const evidenceStore = normalizeEvidenceList(rawRec.evidenceStore);
 
       savePageRecord({
         pageId,
-        messages,
-        draft,
-        updatedAt: typeof rawRec.updatedAt === "string" ? rawRec.updatedAt : new Date().toISOString(),
+        chatHistory,
+        paperSections,
+        evidenceStore,
+        updatedAt:
+          typeof rawRec.updatedAt === "string"
+            ? rawRec.updatedAt
+            : new Date().toISOString(),
       });
       importedCount++;
     }
@@ -226,7 +303,7 @@ export function importAllPagesBackup(rawJson: string): {
       return {
         ok: false,
         importedCount: 0,
-        error: "Tidak ada data halaman (page_01 – page_20) yang cocok di dalam file backup.",
+        error: "No matching project entries (page_01 – page_120) were found in the backup file.",
       };
     }
 
@@ -235,7 +312,7 @@ export function importAllPagesBackup(rawJson: string): {
     return {
       ok: false,
       importedCount: 0,
-      error: "File JSON tidak dapat dibaca. Periksa apakah file rusak atau terpotong.",
+      error: "Unable to parse the JSON file. Check whether the file is corrupted or truncated.",
     };
   }
 }

@@ -1,8 +1,10 @@
 import type { Attachment, ChatMessage, LabSettings } from "../types/research";
+import type { Locale } from "./i18n";
 
 interface StreamCallbacks {
   onChunk: (text: string) => void;
   signal: AbortSignal;
+  locale?: Locale;
 }
 
 function normalizeLocalUrl(rawUrl: string): string {
@@ -16,7 +18,7 @@ function formatMessageWithAttachments(msg: ChatMessage): string {
   const filesBlock = msg.attachments
     .map(
       (file: Attachment) =>
-        `\n\n<lampiran nama="${file.name}">\n${file.content.slice(0, 20000)}\n</lampiran>`
+        `\n\n<attachment name="${file.name}">\n${file.content.slice(0, 20000)}\n</attachment>`
     )
     .join("");
   return `${msg.content}${filesBlock}`;
@@ -28,6 +30,7 @@ async function streamFromGeminiProxy(
   messages: ChatMessage[],
   callbacks: StreamCallbacks
 ): Promise<void> {
+  const locale = callbacks.locale ?? "en";
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
   };
@@ -37,6 +40,7 @@ async function streamFromGeminiProxy(
   }
 
   const payload = {
+    locale,
     model: settings.geminiModel || "gemini-helium",
     systemInstruction,
     messages: messages
@@ -61,19 +65,26 @@ async function streamFromGeminiProxy(
   });
 
   if (!response.ok) {
-    let errText = `Gagal menghubungi server Gemini (HTTP ${response.status}).`;
+    let errText =
+      locale === "id"
+        ? `Gagal menghubungi server Gemini (HTTP ${response.status}).`
+        : `Failed to reach Gemini server (HTTP ${response.status}).`;
     try {
       const json = (await response.json()) as { error?: string };
       if (json?.error) errText = json.error;
     } catch {
-      // Ignore parse error and use default message
+      // Ignore parse error
     }
     throw new Error(errText);
   }
 
   const reader = response.body?.getReader();
   if (!reader) {
-    throw new Error("Browser tidak mendukung pembacaan streaming respons.");
+    throw new Error(
+      locale === "id"
+        ? "Browser tidak mendukung pembacaan streaming respons."
+        : "Your browser does not support streaming responses."
+    );
   }
 
   const decoder = new TextDecoder();
@@ -116,9 +127,14 @@ async function streamFromLocalOpenAI(
   messages: ChatMessage[],
   callbacks: StreamCallbacks
 ): Promise<void> {
+  const locale = callbacks.locale ?? "en";
   const baseUrl = normalizeLocalUrl(settings.localBaseUrl);
   if (!baseUrl) {
-    throw new Error("URL Endpoint Lokal belum diisi. Contoh: http://localhost:8080/v1");
+    throw new Error(
+      locale === "id"
+        ? "URL Endpoint Lokal belum diisi. Contoh: http://localhost:8080/v1"
+        : "Local Endpoint URL is empty. Example: http://localhost:8080/v1"
+    );
   }
 
   const endpoint = `${baseUrl}/chat/completions`;
@@ -157,19 +173,27 @@ async function streamFromLocalOpenAI(
       throw err;
     }
     throw new Error(
-      `Tidak dapat terhubung ke Endpoint Lokal (${endpoint}). Pastikan llama.cpp / Ollama berjalan di komputer Anda dengan CORS diizinkan.`
+      locale === "id"
+        ? `Tidak dapat terhubung ke Endpoint Lokal (${endpoint}). Pastikan llama.cpp / Ollama berjalan di komputer Anda dengan CORS diizinkan.`
+        : `Unable to reach Local Endpoint (${endpoint}). Ensure llama.cpp / Ollama is running locally with CORS enabled.`
     );
   }
 
   if (!response.ok) {
     throw new Error(
-      `Endpoint Lokal mengembalikan HTTP ${response.status}. Periksa URL dan nama model di Pengaturan.`
+      locale === "id"
+        ? `Endpoint Lokal mengembalikan HTTP ${response.status}. Periksa URL dan nama model di Pengaturan.`
+        : `Local Endpoint returned HTTP ${response.status}. Check the URL and model name in Settings.`
     );
   }
 
   const reader = response.body?.getReader();
   if (!reader) {
-    throw new Error("Browser tidak mendukung streaming dari Endpoint Lokal.");
+    throw new Error(
+      locale === "id"
+        ? "Browser tidak mendukung streaming dari Endpoint Lokal."
+        : "Your browser does not support streaming from the Local Endpoint."
+    );
   }
 
   const decoder = new TextDecoder();
@@ -213,6 +237,7 @@ export async function sendChatStream(
   messages: ChatMessage[],
   callbacks: StreamCallbacks
 ): Promise<void> {
+  const locale = callbacks.locale ?? "en";
   if (settings.providerMode === "local_openai") {
     await streamFromLocalOpenAI(settings, systemInstruction, messages, callbacks);
     return;
@@ -220,21 +245,31 @@ export async function sendChatStream(
 
   if (settings.providerMode === "custom_gemini" && !settings.customGeminiKey.trim()) {
     throw new Error(
-      "Mode Custom Gemini Key aktif, tetapi API Key masih kosong. Masukkan key Anda di Pengaturan atau beralih ke Gemini Server."
+      locale === "id"
+        ? "Mode Custom Gemini Key aktif, tetapi API Key masih kosong. Masukkan key Anda di Pengaturan atau beralih ke Gemini Server."
+        : "Custom Gemini Key mode is active, but the API key field is empty. Enter your key in Settings or switch to Server Gemini."
     );
   }
 
   await streamFromGeminiProxy(settings, systemInstruction, messages, callbacks);
 }
 
-export async function testLocalEndpoint(baseUrlRaw: string, apiKey?: string): Promise<{
+export async function testLocalEndpoint(
+  baseUrlRaw: string,
+  apiKey?: string,
+  locale: Locale = "en"
+): Promise<{
   ok: boolean;
   models: string[];
   message: string;
 }> {
   const baseUrl = normalizeLocalUrl(baseUrlRaw);
   if (!baseUrl) {
-    return { ok: false, models: [], message: "URL endpoint kosong." };
+    return {
+      ok: false,
+      models: [],
+      message: locale === "id" ? "URL endpoint kosong." : "Endpoint URL is empty.",
+    };
   }
 
   const headers: Record<string, string> = {};
@@ -253,7 +288,10 @@ export async function testLocalEndpoint(baseUrlRaw: string, apiKey?: string): Pr
       return {
         ok: false,
         models: [],
-        message: `Server merespons HTTP ${res.status}.`,
+        message:
+          locale === "id"
+            ? `Server merespons HTTP ${res.status}.`
+            : `Server responded with HTTP ${res.status}.`,
       };
     }
 
@@ -267,15 +305,21 @@ export async function testLocalEndpoint(baseUrlRaw: string, apiKey?: string): Pr
       models,
       message:
         models.length > 0
-          ? `Terhubung. Ditemukan ${models.length} model lokal.`
-          : "Terhubung ke endpoint lokal.",
+          ? locale === "id"
+            ? `Terhubung. Ditemukan ${models.length} model lokal.`
+            : `Connected. Found ${models.length} local model(s).`
+          : locale === "id"
+            ? "Terhubung ke endpoint lokal."
+            : "Connected to local endpoint.",
     };
   } catch {
     return {
       ok: false,
       models: [],
       message:
-        "Gagal menghubungi endpoint lokal. Pastikan server llama.cpp / Ollama aktif di localhost dan mengizinkan CORS.",
+        locale === "id"
+          ? "Gagal menghubungi endpoint lokal. Pastikan server llama.cpp / Ollama aktif di localhost dan mengizinkan CORS."
+          : "Failed to connect to local endpoint. Ensure llama.cpp / Ollama is running on localhost with CORS enabled.",
     };
   }
 }
